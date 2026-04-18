@@ -1,0 +1,312 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* ── Node structure ── */
+typedef struct Book {
+    int    id;
+    char   title[100];
+    char   author[100];
+    int    year;
+    struct Book *next;
+} Book;
+
+/* ── Global head pointer ── */
+Book *head = NULL;
+
+/* ─────────────────────────────────────────────
+ *  Helper: allocate and fill a new Book node
+ * ───────────────────────────────────────────── */
+Book *createNode(int id, const char *title,
+                 const char *author, int year)
+{
+    Book *newBook = (Book *)malloc(sizeof(Book));
+    if (!newBook) {
+        printf("  [ERROR] Memory allocation failed.\n");
+        return NULL;
+    }
+    newBook->id   = id;
+    newBook->year = year;
+    strncpy(newBook->title,  title,  sizeof(newBook->title)  - 1);
+    strncpy(newBook->author, author, sizeof(newBook->author) - 1);
+    newBook->title[sizeof(newBook->title)   - 1] = '\0';
+    newBook->author[sizeof(newBook->author) - 1] = '\0';
+    newBook->next = NULL;
+    return newBook;
+}
+
+/* ─────────────────────────────────────────────
+ *  Helper: check whether an ID already exists
+ * ───────────────────────────────────────────── */
+int idExists(int id)
+{
+    Book *curr = head;
+    while (curr) {
+        if (curr->id == id) return 1;
+        curr = curr->next;
+    }
+    return 0;
+}
+
+/* ─────────────────────────────────────────────
+ *  1. ADD a book (append at end of list)
+ * ───────────────────────────────────────────── */
+void addBook(int id, const char *title,
+             const char *author, int year)
+{
+    if (idExists(id)) {
+        printf("  [!] A book with ID %d already exists.\n", id);
+        return;
+    }
+
+    Book *newBook = createNode(id, title, author, year);
+    if (!newBook) return;
+
+    if (!head) {
+        head = newBook;
+    } else {
+        Book *curr = head;
+        while (curr->next) curr = curr->next;
+        curr->next = newBook;
+    }
+    printf("  [+] Book \"%s\" added successfully (ID: %d).\n",
+           title, id);
+}
+
+/* ─────────────────────────────────────────────
+ *  2. DELETE a book by ID
+ * ───────────────────────────────────────────── */
+void deleteBook(int id)
+{
+    if (!head) {
+        printf("  [!] Library is empty.\n");
+        return;
+    }
+
+    Book *curr = head, *prev = NULL;
+
+    while (curr && curr->id != id) {
+        prev = curr;
+        curr = curr->next;
+    }
+
+    if (!curr) {
+        printf("  [!] Book with ID %d not found.\n", id);
+        return;
+    }
+
+    if (!prev)          /* deleting the head node */
+        head = curr->next;
+    else
+        prev->next = curr->next;
+
+    printf("  [-] Book \"%s\" (ID: %d) deleted.\n",
+           curr->title, curr->id);
+    free(curr);
+}
+
+/* ─────────────────────────────────────────────
+ *  3. SEARCH by ID
+ * ───────────────────────────────────────────── */
+void searchByID(int id)
+{
+    Book *curr = head;
+    while (curr) {
+        if (curr->id == id) {
+            printf("\n  ┌──────────────────────────────────────────┐\n");
+            printf("  │  ID     : %-33d│\n", curr->id);
+            printf("  │  Title  : %-33s│\n", curr->title);
+            printf("  │  Author : %-33s│\n", curr->author);
+            printf("  │  Year   : %-33d│\n", curr->year);
+            printf("  └──────────────────────────────────────────┘\n");
+            return;
+        }
+        curr = curr->next;
+    }
+    printf("  [!] No book found with ID %d.\n", id);
+}
+
+/* ─────────────────────────────────────────────
+ *  4. SEARCH by Title (case-insensitive partial)
+ * ───────────────────────────────────────────── */
+void searchByTitle(const char *keyword)
+{
+    Book *curr = head;
+    int   found = 0;
+    char  lkw[100], ltitle[100];
+
+    /* lower-case keyword */
+    strncpy(lkw, keyword, sizeof(lkw) - 1);
+    lkw[sizeof(lkw) - 1] = '\0';
+    for (int i = 0; lkw[i]; i++)
+        if (lkw[i] >= 'A' && lkw[i] <= 'Z') lkw[i] += 32;
+
+    while (curr) {
+        strncpy(ltitle, curr->title, sizeof(ltitle) - 1);
+        ltitle[sizeof(ltitle) - 1] = '\0';
+        for (int i = 0; ltitle[i]; i++)
+            if (ltitle[i] >= 'A' && ltitle[i] <= 'Z') ltitle[i] += 32;
+
+        if (strstr(ltitle, lkw)) {
+            if (!found)
+                printf("\n  %-4s  %-35s  %-25s  %s\n"
+                       "  %s\n",
+                       "ID", "Title", "Author", "Year",
+                       "  ────  ───────────────────────────────────  ─────────────────────────  ────");
+            printf("  %-4d  %-35s  %-25s  %d\n",
+                   curr->id, curr->title, curr->author, curr->year);
+            found = 1;
+        }
+        curr = curr->next;
+    }
+    if (!found) printf("  [!] No books matched \"%s\".\n", keyword);
+}
+
+/* ─────────────────────────────────────────────
+ *  5. DISPLAY all books
+ * ───────────────────────────────────────────── */
+void displayAll(void)
+{
+    if (!head) {
+        printf("  [!] No books in the library.\n");
+        return;
+    }
+
+    int   count = 0;
+    Book *curr  = head;
+
+    printf("\n  %-4s  %-35s  %-25s  %s\n"
+           "  %s\n",
+           "ID", "Title", "Author", "Year",
+           "  ────  ───────────────────────────────────  ─────────────────────────  ────");
+
+    while (curr) {
+        printf("  %-4d  %-35s  %-25s  %d\n",
+               curr->id, curr->title, curr->author, curr->year);
+        curr = curr->next;
+        count++;
+    }
+    printf("  ─────────────────────────────────────────────────────────────────────\n");
+    printf("  Total books: %d\n", count);
+}
+
+/* ─────────────────────────────────────────────
+ *  6. FREE entire list on exit
+ * ───────────────────────────────────────────── */
+void freeList(void)
+{
+    Book *curr = head;
+    while (curr) {
+        Book *tmp = curr->next;
+        free(curr);
+        curr = tmp;
+    }
+    head = NULL;
+}
+
+/* ─────────────────────────────────────────────
+ *  Helper: safely read a line from stdin
+ * ───────────────────────────────────────────── */
+void readLine(char *buf, int size)
+{
+    if (fgets(buf, size, stdin)) {
+        buf[strcspn(buf, "\n")] = '\0';  /* strip newline */
+    }
+}
+
+/* ─────────────────────────────────────────────
+ *  MAIN — interactive menu loop
+ * ───────────────────────────────────────────── */
+int main(void)
+{
+    int  choice;
+    char input[200];
+
+    printf("\n  ╔══════════════════════════════════════════╗\n");
+    printf("  ║      LIBRARY BOOK MANAGEMENT SYSTEM      ║\n");
+    printf("  ║          Singly Linked List               ║\n");
+    printf("  ╚══════════════════════════════════════════╝\n");
+
+    /* Seed with a few demo books */
+    addBook(101, "The C Programming Language", "Kernighan & Ritchie", 1988);
+    addBook(102, "Clean Code",                 "Robert C. Martin",    2008);
+    addBook(103, "Introduction to Algorithms", "CLRS",                2009);
+    addBook(104, "Structure and Interpretation","Abelson & Sussman",  1996);
+
+    while (1) {
+        printf("\n  ┌─────────────── MENU ───────────────┐\n");
+        printf("  │  1. Add a Book                      │\n");
+        printf("  │  2. Delete a Book                   │\n");
+        printf("  │  3. Search by ID                    │\n");
+        printf("  │  4. Search by Title                 │\n");
+        printf("  │  5. Display All Books               │\n");
+        printf("  │  6. Exit                            │\n");
+        printf("  └─────────────────────────────────────┘\n");
+        printf("  Enter choice: ");
+
+        if (!fgets(input, sizeof(input), stdin)) break;
+        choice = atoi(input);
+
+        switch (choice) {
+
+        case 1: {
+            int  id, year;
+            char title[100], author[100];
+
+            printf("  Book ID   : ");
+            readLine(input, sizeof(input)); id = atoi(input);
+
+            printf("  Title     : ");
+            readLine(title, sizeof(title));
+
+            printf("  Author    : ");
+            readLine(author, sizeof(author));
+
+            printf("  Year      : ");
+            readLine(input, sizeof(input)); year = atoi(input);
+
+            addBook(id, title, author, year);
+            break;
+        }
+
+        case 2: {
+            int id;
+            printf("  Book ID to delete: ");
+            readLine(input, sizeof(input)); id = atoi(input);
+            deleteBook(id);
+            break;
+        }
+
+        case 3: {
+            int id;
+            printf("  Book ID to search: ");
+            readLine(input, sizeof(input)); id = atoi(input);
+            searchByID(id);
+            break;
+        }
+
+        case 4: {
+            char keyword[100];
+            printf("  Title keyword: ");
+            readLine(keyword, sizeof(keyword));
+            searchByTitle(keyword);
+            break;
+        }
+
+        case 5:
+            displayAll();
+            break;
+
+        case 6:
+            printf("\n  Freeing memory and exiting. Goodbye!\n\n");
+            freeList();
+            return 0;
+
+        default:
+            printf("  [!] Invalid choice. Enter 1–6.\n");
+        }
+    }
+
+    freeList();
+    return 0;
+}
